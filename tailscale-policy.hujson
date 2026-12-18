@@ -1,0 +1,29 @@
+// An example of a Tailscale policy (Access controls in the admin console). Names and ports are made up: put your own in.
+// One person, a few devices. Servers get a tag; laptops and phones stay plain "member" devices (signed in as you, no tag).
+{
+	"tagOwners": {
+		"tag:web":  ["autogroup:admin"], // shows pages
+		"tag:db":   ["autogroup:admin"], // keeps the data
+		"tag:logs": ["autogroup:admin"], // collects the logs
+		"tag:trap": ["autogroup:admin"], // a fake server on the internet: may send logs, nothing else
+	},
+
+	"acls": [
+		// your own devices reach the pages, and every server for a shell
+		{"action": "accept", "src": ["autogroup:member"], "dst": ["tag:web:22,443", "tag:logs:22,443", "tag:db:22", "tag:trap:22"]},
+		// the web server reaches one port of the database
+		{"action": "accept", "src": ["tag:web"], "dst": ["tag:db:5432"]},
+		// every server may send logs
+		{"action": "accept", "src": ["tag:web", "tag:db", "tag:trap"], "dst": ["tag:logs:6514"]},
+	],
+
+	"ssh": [
+		// a shell needs a person: a fresh sign-in, at the latest after 12 hours
+		{"action": "check", "src": ["autogroup:member"], "dst": ["tag:web", "tag:db", "tag:logs", "tag:trap"], "users": ["autogroup:nonroot"]},
+	],
+
+	"tests": [
+		{"src": "tag:trap", "accept": ["tag:logs:6514"], "deny": ["tag:web:443", "tag:db:5432", "tag:logs:22"]},
+		{"src": "tag:web", "accept": ["tag:db:5432"], "deny": ["tag:db:22", "tag:trap:22"]},
+	],
+}
